@@ -22,6 +22,25 @@ def main():
     image=json.loads((ROOT/'screen-image.json').read_text())['image_id']
     gmail_runtime=ROOT/'approved-skills/.gmail-runtime'
     gmail_mount=['--mount',f'type=bind,src={gmail_runtime},dst=/opt/data/skills/.gmail-runtime,readonly'] if gmail_runtime.is_dir() else []
+    edge_dir = ROOT / 'edge-sandbox'
+    edge_files = ('seccomp.json', 'edge-sandboxed.sh', 'edge-browser-managed.yaml')
+    if not all((edge_dir / item).is_file() for item in edge_files):
+        raise RuntimeError('Missing Edge sandbox deployment files')
+    edge_args = [
+        '--security-opt', f'seccomp={edge_dir / "seccomp.json"}',
+        '--env', 'PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pilot/edge-sandboxed',
+        '--mount', f'type=bind,src={edge_dir / "edge-sandboxed.sh"},dst=/opt/pilot/edge-sandboxed,readonly',
+        '--mount', f'type=bind,src={edge_dir / "edge-browser-managed.yaml"},dst=/etc/hermes/config.yaml,readonly',
+    ]
+    reconnect_dir = ROOT / 'edge-cdp-reconnect'
+    reconnect_args = []
+    for module in ('browser_launcher.py', 'browser_use_cli.py'):
+        path = reconnect_dir / module
+        if not path.is_file():
+            raise RuntimeError(f'Missing Edge CDP reconnect module: {module}')
+        reconnect_args.extend([
+            '--mount', f'type=bind,src={path},dst=/opt/hermes/tools/{module},readonly',
+        ])
     args=['docker','run','-d','--name',NAME,'--hostname','springmonkey-hermes',
           '--label','org.springmonkey.pilot=hermes-dashboard',
           '--restart','unless-stopped','--init','--user','10001:10000','--cap-drop','ALL',
@@ -37,7 +56,7 @@ def main():
           '--mount','type=bind,src='+str(ROOT/'data/skill-bundles')+',dst=/opt/data/skill-bundles',
           '--mount','type=bind,src='+str(ROOT/'workspace')+',dst=/workspace',
           '--mount','type=bind,src='+str(ROOT/'approved-skills')+',dst=/opt/data/skills',
-          *gmail_mount,
+          *gmail_mount, *edge_args, *reconnect_args,
           '--mount','type=bind,src='+str(ETC/'AGENTS.md')+',dst=/workspace/AGENTS.md,readonly',
           '--log-opt','max-size=10m','--log-opt','max-file=3','--entrypoint','/bin/sh',image,
           '-c','set -eu; umask 007; mkdir -p "$XDG_RUNTIME_DIR"; /opt/hermes/.venv/bin/hermes webapp --skip-build --no-open >/dev/null; /usr/sbin/nginx -e /dev/stderr -c /opt/pilot/webapp-ingress.conf; exec /opt/hermes/.venv/bin/hermes dashboard --host 0.0.0.0 --port 9119 --skip-build --no-open']

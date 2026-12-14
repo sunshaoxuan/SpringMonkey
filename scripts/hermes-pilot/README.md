@@ -130,3 +130,39 @@ The deployment rollback is stored in /srv/hermes-pilot/writable-skills-rollback.
 It includes the prior configuration, workspace instructions, CLI wrapper and
 original modes for the two writable trees. The stopped containers with the
 pre-writable-skills suffix retain the previous mount configuration.
+
+## Microsoft Edge browser image
+
+`Dockerfile.edge` layers a pinned Microsoft Edge stable package onto each existing
+Hermes image, preserving the original runtime user. The package filename and
+checksum are pinned in the recipe and sourced from Microsoft's Edge repository.
+Each build uses a local tag verified against the prior image ID. Use the
+resulting dashboard and CLI image IDs in `screen-image.json` and
+`custom-image.json`, respectively. The dashboard image applies the Edge
+executable and profile-relative browser directory to existing and new Bots.
+The CLI's managed configuration carries the same browser settings. Edge has
+separate site-login state per Bot. For rollback, restore the prior browser keys
+and image pins from the private host rollback directory before bringing back
+the stopped pre-Edge containers.
+
+The WebApp container uses a sandbox-preserving Edge launcher. Install
+`edge-sandboxed.sh` (mode 0755) and `edge-browser-managed.yaml` (0644) under
+`/srv/hermes-pilot/edge-sandbox`. Generate `seccomp.json` with
+`edge_sandbox_seccomp.py` from the resolved Docker baseline's `linux.seccomp`
+object for the same host, architecture and capability set. Retain the resolved
+baseline and the previous container for rollback. The generated policy adds
+only the three namespace types in the tested clone/unshare combinations and
+chroot. The managed configuration points both the dock and browser automation
+to the wrapper. The default AppArmor profile, no-new-privileges, dropped
+capabilities and existing data mounts still apply. A Docker upgrade requires
+rebasing and revalidating the derived profile.
+
+The WebApp launch also mounts the two local browser reconnect modules from
+`/srv/hermes-pilot/edge-cdp-reconnect`. Generate them with
+`edge_cdp_reconnect_patch.py <upstream-tools-directory> <output-directory>`.
+The recipe checks the source hashes and rejects an unmatched Hermes version.
+Local shared browser lookup verifies the actual DevTools endpoint before
+reuse. When a restarted Edge publishes a new endpoint, its browser-harness
+daemon is refreshed before the next tool invocation, preserving the default
+tab behavior and avoiding replay of earlier browser actions. Roll back by
+stopping the candidate and bringing back the stopped prior WebApp container.

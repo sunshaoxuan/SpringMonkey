@@ -1,0 +1,3 @@
+browser:
+  executable_path: /opt/pilot/edge-sandboxed
+  user_data_dir: edge-browser-profile

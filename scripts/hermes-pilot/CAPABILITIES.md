@@ -28,8 +28,8 @@ PDF and Office libraries. The sealed Hermes interpreter remains separate.
 
 System tools: LibreOffice Writer/Calc/Impress, Poppler, Tesseract with English,
 Japanese and Simplified Chinese, Pandoc, Graphviz, git, gh, jq and existing ffmpeg.
-Playwright must launch the existing Chromium path from
-`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`; do not install another browser.
+Use the configured Microsoft Edge executable from
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` for standalone Playwright tasks.
 
 Write output and per-task temporary files under `/workspace`. Use an explicit
 LibreOffice `-env:UserInstallation=file:///workspace/<task>/lo-profile` and

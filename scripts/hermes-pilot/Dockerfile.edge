@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1
+ARG BASE_IMAGE=debian:13
+FROM ${BASE_IMAGE}
+ARG RUNTIME_USER
+USER root
+RUN --mount=type=bind,source=microsoft-edge-stable_158.0.4370.33-1_amd64.deb,target=/tmp/edge.deb,readonly \
+    echo '9bce17d2a83e104bc6751022180c732987379d78a005221d677a81fb659068cb  /tmp/edge.deb' | sha256sum -c - \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/edge.deb \
+    && rm -rf /var/lib/apt/lists/* \
+    && /usr/bin/microsoft-edge-stable --version
+RUN test ! -e /etc/hermes/config.yaml \
+    && install -d -m 0755 /etc/hermes \
+    && printf 'browser:\n  executable_path: /usr/bin/microsoft-edge-stable\n  user_data_dir: edge-browser-profile\n' > /etc/hermes/config.yaml
+ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/microsoft-edge-stable
+USER ${RUNTIME_USER}
